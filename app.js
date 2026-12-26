@@ -1,0 +1,69 @@
+(function () {
+  'use strict';
+  var S = window.Sudoku, $ = function (id) { return document.getElementById(id); };
+  var given = [], cur = [], notes = [], sol = null, sel = -1, noteMode = false, custom = false, mistakes = 0, t0 = Date.now(), timer = null, done = false, KEY = 'sudoku-v1';
+  for (var i = 0; i < 81; i++) { var d = document.createElement('div'); d.tabIndex = -1; d.dataset.i = i; d.setAttribute('role', 'gridcell'); $('board').appendChild(d); }
+  for (var n = 1; n <= 9; n++) { var b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.dataset.n = n; $('nums').appendChild(b); }
+  var cells = $('board').children;
+  function save() { try { localStorage.setItem(KEY, JSON.stringify({ given: given, cur: cur, notes: notes.map(function (s) { return Array.from(s); }), sol: sol, custom: custom, mistakes: mistakes, elapsed: Date.now() - t0, done: done })); } catch (e) {} }
+  function load(state) { given = state.given; cur = state.cur; notes = (state.notes || []).map(function (a) { return new Set(a); }); while (notes.length < 81) notes.push(new Set()); sol = state.sol; custom = !!state.custom; mistakes = state.mistakes || 0; t0 = Date.now() - (state.elapsed || 0); done = !!state.done; sel = -1; render(); tick(); }
+  function newGame() { var g = S.generate($('level').value); load({ given: g.puzzle.slice(), cur: g.puzzle.slice(), sol: g.solution, notes: [] }); msg(g.clues + ' clues. Good luck!'); save(); }
+  function msg(t) { $('msg').textContent = t; }
+  function render() {
+    var bad = S.conflicts(cur), sv = sel >= 0 ? cur[sel] : 0;
+    for (var i = 0; i < 81; i++) {
+      var c = cells[i], cls = []; c.textContent = '';
+      if (given[i]) cls.push('given');
+      if (i === sel) cls.push('sel'); else if (sel >= 0 && S.PEERS[sel].indexOf(i) >= 0) cls.push('peer');
+      if (sv && cur[i] === sv && i !== sel) cls.push('same');
+      if (bad.indexOf(i) >= 0 && !given[i]) cls.push('bad');
+      c.className = cls.join(' ');
+      if (cur[i]) c.textContent = cur[i];
+      else if (notes[i].size) { var nb = document.createElement('div'); nb.className = 'notes'; for (var k = 1; k <= 9; k++) { var sp = document.createElement('span'); sp.textContent = notes[i].has(k) ? k : ''; nb.appendChild(sp); } c.appendChild(nb); }
+      c.setAttribute('aria-label', 'Row ' + (Math.floor(i / 9) + 1) + ' column ' + (i % 9 + 1) + (cur[i] ? ', ' + cur[i] : ', empty'));
+    }
+    $('mist').textContent = custom ? 'Your own puzzle' : 'Mistakes: ' + mistakes;
+    $('notes').textContent = 'Notes: ' + (noteMode ? 'on' : 'off'); $('notes').classList.toggle('on', noteMode);
+    Array.prototype.forEach.call($('nums').children, function (b) { var k = +b.dataset.n, used = cur.filter(function (v) { return v === k; }).length; b.disabled = used >= 9 && !custom; });
+  }
+  function tick() { clearInterval(timer); timer = setInterval(function () { if (done) return; var s = Math.floor((Date.now() - t0) / 1000); $('clock').textContent = Math.floor(s / 60) + ':' + (s % 60 < 10 ? '0' : '') + s % 60; }, 1000); }
+  function setVal(v) {
+    if (sel < 0 || given[sel] || done) return;
+    if (noteMode && v) { if (notes[sel].has(v)) notes[sel].delete(v); else notes[sel].add(v); render(); save(); return; }
+    cur[sel] = v; notes[sel].clear();
+    if (v) S.PEERS[sel].forEach(function (p) { notes[p].delete(v); });
+    if (v && sol && !custom && sol[sel] !== v) { mistakes++; msg('That ' + v + ' does not fit here.'); }
+    render(); save();
+    if (cur.every(Boolean) && !S.conflicts(cur).length) { done = true; var s = Math.floor((Date.now() - t0) / 1000); msg('Solved in ' + Math.floor(s / 60) + ' min ' + s % 60 + ' s with ' + mistakes + ' mistake(s). Well done!'); save(); }
+  }
+  $('board').addEventListener('click', function (e) { var c = e.target.closest('[data-i]'); if (!c) return; sel = +c.dataset.i; c.focus(); render(); });
+  $('nums').addEventListener('click', function (e) { if (e.target.dataset.n) setVal(+e.target.dataset.n); });
+  document.addEventListener('keydown', function (e) {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    if (/^[1-9]$/.test(e.key)) { setVal(+e.key); e.preventDefault(); }
+    else if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') { setVal(0); e.preventDefault(); }
+    else if (e.key === 'n' || e.key === 'N') { noteMode = !noteMode; render(); }
+    else if (/^Arrow/.test(e.key) && sel >= 0) { e.preventDefault(); var r = Math.floor(sel / 9), c = sel % 9; if (e.key === 'ArrowUp') r = (r + 8) % 9; if (e.key === 'ArrowDown') r = (r + 1) % 9; if (e.key === 'ArrowLeft') c = (c + 8) % 9; if (e.key === 'ArrowRight') c = (c + 1) % 9; sel = r * 9 + c; render(); }
+  });
+  $('notes').onclick = function () { noteMode = !noteMode; render(); };
+  $('erase').onclick = function () { setVal(0); };
+  $('new').onclick = newGame;
+  $('restart').onclick = function () { cur = given.slice(); notes = cur.map(function () { return new Set(); }); mistakes = 0; done = false; t0 = Date.now(); render(); save(); msg(''); };
+  $('hint').onclick = function () { if (done) return; var h = S.hint(cur, custom ? null : sol); if (!h) { msg(S.conflicts(cur).length ? 'Fix the red cells first.' : 'No hint available; check your entries.'); return; } sel = h.i; noteMode = false; setVal(h.v); msg(h.why); };
+  $('check').onclick = function () {
+    var s = sol || S.solve(given); if (!s) { msg('This puzzle has no solution.'); return; }
+    var wrong = cur.filter(function (v, i) { return v && !given[i] && v !== s[i]; }).length, left = cur.filter(function (v) { return !v; }).length;
+    msg(wrong ? wrong + ' cell(s) are wrong.' : left ? 'All good so far. ' + left + ' cells to go.' : 'Everything is correct!');
+  };
+  $('solve').onclick = function () {
+    var n = S.count(given, 2); if (!n) { msg('This puzzle has no solution. Check the numbers you typed.'); return; }
+    var s = S.solve(given); cur = s.slice(); notes = cur.map(function () { return new Set(); }); done = true; render(); save();
+    msg(n > 1 ? 'Solved. Note: this puzzle has more than one solution.' : 'Solved.');
+  };
+  function useTyped() { var g = cur.slice(); if (S.conflicts(g).length) { msg('Some numbers clash; fix the red cells.'); return; } var n = S.count(g, 2); if (!n) { msg('This puzzle has no solution.'); return; } load({ given: g, cur: g.slice(), sol: S.solve(g), custom: false }); msg(n > 1 ? 'Loaded, but it has more than one solution.' : 'Loaded. It has exactly one solution.'); $('enter').textContent = 'Enter my own puzzle'; resetEnter(); save(); }
+  function resetEnter() { $('enter').onclick = function () { load({ given: new Array(81).fill(0), cur: new Array(81).fill(0), sol: null, custom: true }); msg('Type the numbers of your puzzle, then press "Use as puzzle".'); $('enter').textContent = 'Use as puzzle'; $('enter').onclick = useTyped; }; }
+  resetEnter();
+  $('load').onclick = function () { try { var g = S.parse($('paste').value); var n = S.count(g, 2); if (!n) { msg('That puzzle has no solution.'); return; } load({ given: g, cur: g.slice(), sol: S.solve(g) }); msg(n > 1 ? 'Loaded; it has more than one solution.' : 'Loaded.'); save(); } catch (e) { msg(e.message); } };
+  $('share').onclick = function () { var s = S.stringify(given); $('paste').value = s; if (navigator.clipboard) navigator.clipboard.writeText(s); msg('Puzzle copied.'); };
+  try { var st = JSON.parse(localStorage.getItem(KEY)); if (st && st.given && st.given.length === 81) { load(st); msg('Welcome back. Your game is where you left it.'); } else newGame(); } catch (e) { newGame(); }
+})();

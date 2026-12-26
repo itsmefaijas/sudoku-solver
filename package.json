@@ -1,0 +1,1 @@
+{ "name": "sudoku-solver", "version": "1.0.0", "private": true, "description": "Sudoku player, solver and unique-solution puzzle generator with hints", "scripts": { "test": "node --test" }, "author": "Faijas Thacharakkal", "license": "MIT" }

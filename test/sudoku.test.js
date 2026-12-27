@@ -27,3 +27,15 @@ test('hints', () => {
   const g = S.parse(P), h = S.hint(g); assert.ok(h && A[h.i] == h.v, JSON.stringify(h));
   const full = S.parse(A); assert.equal(S.hint(full), null);
 });
+test('logic solver and rating', () => {
+  const easy = S.logic(S.parse(P)); assert.ok(easy.solved); assert.equal(S.stringify(easy.grid), A); assert.ok(easy.techniques.includes('naked'));
+  assert.ok(['Easy', 'Medium'].includes(S.rate(S.parse(P)).label));
+  const hard = S.parse('8..........36......7..9.2...5...7.......457.....1...3...1....68..85...1..9....4..');
+  assert.equal(S.rate(hard).label, 'Expert'); assert.equal(S.logic(hard).solved, false);
+  const r = S.logic(S.generate('hard', S.rng(5)).puzzle); r.grid.forEach((v, i) => { if (v) assert.ok(!S.conflicts(r.grid).includes(i)); });
+});
+test('notes, daily, record', () => {
+  const g = S.parse(P), n = S.autoNotes(g); assert.deepEqual(n[2], [1, 2, 4]); assert.deepEqual(n[0], []);
+  const a = S.daily('2026-12-27'), b = S.daily('2026-12-27'); assert.deepEqual(a.puzzle, b.puzzle); assert.notDeepEqual(S.daily('2026-12-28').puzzle, a.puzzle); assert.equal(S.count(a.puzzle, 2), 1);
+  let st = S.record({}, 'easy', 300); st = S.record(st, 'easy', 200); assert.deepEqual(st.easy, { won: 2, best: 200, total: 500 });
+});

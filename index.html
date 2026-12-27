@@ -16,12 +16,15 @@
 <header class="top"><h1>Sudoku</h1><p>Play, get a hint, or solve any puzzle</p></header>
 <main>
 <section class="card">
-  <div class="row"><label class="field">Level<select id="level"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option><option value="expert">Expert</option></select></label><button class="primary" id="new" type="button">New game</button><button id="enter" type="button">Enter my own puzzle</button><span class="note" id="clock">0:00</span><span class="note" id="mist"></span></div>
+  <div class="row"><label class="field">Level<select id="level"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option><option value="expert">Expert</option></select></label><button class="primary" id="new" type="button">New game</button><button id="daily" type="button">Today's puzzle</button><button id="pause" type="button">Pause</button><button id="enter" type="button">Enter my own puzzle</button><span class="note" id="clock">0:00</span><span class="note" id="mist"></span></div>
   <div id="board" role="grid" aria-label="Sudoku board"></div>
   <div class="nums" id="nums"></div>
   <div class="row" style="justify-content:center"><button id="notes" type="button">Notes: off</button><button id="erase" type="button">Erase</button><button id="hint" type="button">Hint</button><button id="check" type="button">Check</button><button id="solve" type="button">Solve</button><button id="restart" type="button">Restart</button></div>
+  <div class="row" style="justify-content:center"><button id="undo" type="button" disabled>↶ Undo</button><button id="redo" type="button" disabled>↷ Redo</button><button id="auto" type="button">Fill all notes</button><button id="rateBtn" type="button">How hard is this?</button><button id="print" type="button">Print</button><button id="link" type="button">Copy link</button></div>
+  <div class="paused" id="paused" hidden>Paused · tap Resume to carry on</div>
   <p id="msg" aria-live="polite" style="text-align:center"></p>
 </section>
+<section class="card"><h2>Your record</h2><div id="stats" class="stats"></div></section>
 <section class="card"><h2>Paste a puzzle</h2><p class="note">81 digits, using 0 or a dot for empty cells, row by row.</p><div class="row"><input id="paste" style="flex:1" placeholder="53..7....6..195....98....6.8...6...34..8.3..17...2...6.6....28....419..5....8..79"><button id="load" type="button">Load</button><button id="share" type="button">Copy this puzzle</button></div></section>
 </main>
 <footer class="note">Built by Faijas Thacharakkal · <a href="https://github.com/itsmefaijas/sudoku-solver">Source on GitHub</a> · MIT · <a href="https://github.com/itsmefaijas">More projects</a></footer>

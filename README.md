@@ -9,6 +9,11 @@ Play Sudoku with fresh puzzles at four levels, or type in a puzzle from the news
 - New puzzles: easy, medium, hard and expert, each checked to have one unique solution
 - Pencil notes, highlighting of the row, column, box and matching numbers, mistake counter and timer
 - Hints that explain the step (only one number fits here, or a number can only go in one place in a row, column or box)
+- Undo and redo (Ctrl+Z), fill in all pencil notes at once, pause that hides the board, numbers show how many are left
+- Today's puzzle: the same one for everyone each day
+- "How hard is this?" solves the puzzle the way a person would (singles, pointing, pairs) and tells you which steps it needs
+- Your record per level: games won, best and average time
+- Print the puzzle, or copy a link that opens it
 - Check, restart, solve; your game is saved if you close the page
 - Enter your own puzzle on the board or paste 81 digits; the solver says if it has no solution or more than one
 

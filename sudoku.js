@@ -46,5 +46,36 @@
     var s = solution || solve(g); if (!s) return null; for (var k = 0; k < 81; k++) if (!g[k]) return { i: k, v: s[k], why: 'No simple step found, so here is one answer.' };
     return null;
   }
-  return { PEERS: PEERS, UNITS: UNITS, LEVELS: LEVELS, parse: parse, stringify: stringify, candidates: candidates, conflicts: conflicts, solve: solve, count: count, generate: generate, hint: hint, rng: rng };
+  /** solve like a person: singles first, then candidate eliminations (pointing, naked pairs). Returns what it needed. */
+  function logic(g) {
+    g = g.slice(); var cand = [], used = {}, steps = 0, i, d;
+    for (i = 0; i < 81; i++) cand.push(g[i] ? 0 : mask(g, i));
+    function place(i, d) { g[i] = d; cand[i] = 0; PEERS[i].forEach(function (p) { cand[p] &= ~(1 << d); }); steps++; }
+    function pc(m) { var n = 0; while (m) { m &= m - 1; n++; } return n; }
+    for (var guard = 0; guard < 500; guard++) {
+      var moved = false;
+      for (i = 0; i < 81; i++) if (!g[i] && pc(cand[i]) === 1) { place(i, bits(cand[i])[0]); used.naked = 1; moved = true; }
+      if (moved) continue;
+      for (var u = 0; u < UNITS.length && !moved; u++) for (d = 1; d <= 9 && !moved; d++) { if (UNITS[u].some(function (x) { return g[x] === d; })) continue; var sp = UNITS[u].filter(function (x) { return !g[x] && cand[x] & (1 << d); }); if (sp.length === 1) { place(sp[0], d); used.hidden = 1; moved = true; } }
+      if (moved) continue;
+      // pointing: in a box, a digit sits on one row or column only → remove it from the rest of that line
+      for (var b = 18; b < 27 && !moved; b++) for (d = 1; d <= 9 && !moved; d++) { var sp2 = UNITS[b].filter(function (x) { return !g[x] && cand[x] & (1 << d); }); if (sp2.length < 2) continue;
+        var rows = sp2.map(function (x) { return Math.floor(x / 9); }), cols = sp2.map(function (x) { return x % 9; });
+        [[rows, function (x) { return Math.floor(x / 9); }], [cols, function (x) { return x % 9; }]].forEach(function (pair) { if (moved || pair[0].some(function (v) { return v !== pair[0][0]; })) return; for (var x = 0; x < 81; x++) if (pair[1](x) === pair[0][0] && UNITS[b].indexOf(x) < 0 && !g[x] && cand[x] & (1 << d)) { cand[x] &= ~(1 << d); moved = true; used.pointing = 1; } }); }
+      if (moved) continue;
+      // naked pairs: two cells in a unit with the same two candidates
+      for (var u2 = 0; u2 < UNITS.length && !moved; u2++) { var U = UNITS[u2]; for (var a = 0; a < 9 && !moved; a++) { var ca = cand[U[a]]; if (g[U[a]] || pc(ca) !== 2) continue; for (var c2 = a + 1; c2 < 9 && !moved; c2++) if (!g[U[c2]] && cand[U[c2]] === ca) U.forEach(function (x) { if (x !== U[a] && x !== U[c2] && !g[x] && cand[x] & ca) { cand[x] &= ~ca; moved = true; used.pairs = 1; } }); } }
+      if (!moved) break;
+    }
+    return { solved: g.every(Boolean), grid: g, steps: steps, techniques: Object.keys(used) };
+  }
+  /** a human difficulty label from what logic() needed */
+  function rate(g) { var r = logic(g); if (!r.solved) return { label: 'Expert', note: 'Needs guessing or advanced techniques beyond pairs.' }; if (r.techniques.indexOf('pairs') >= 0 || r.techniques.indexOf('pointing') >= 0) return { label: 'Hard', note: 'Needs pointing or pair eliminations.' }; if (r.techniques.indexOf('hidden') >= 0) return { label: 'Medium', note: 'Needs hidden singles.' }; return { label: 'Easy', note: 'Only one number fits each next cell.' }; }
+  /** all pencil notes for the empty cells */
+  function autoNotes(g) { var out = []; for (var i = 0; i < 81; i++) out.push(candidates(g, i)); return out; }
+  /** the same puzzle for everyone on a date */
+  function daily(ymd, level) { var h = 7; String(ymd).split('').forEach(function (c) { h = (h * 31 + c.charCodeAt(0)) >>> 0; }); return generate(level || 'medium', rng(h || 1)); }
+  /** win stats kept as { level: { won, best (seconds), total } } */
+  function record(st, level, sec) { st = st || {}; var s = st[level] || { won: 0, best: 0, total: 0 }; s.won++; s.total += sec; if (!s.best || sec < s.best) s.best = sec; st[level] = s; return st; }
+  return { logic: logic, rate: rate, autoNotes: autoNotes, daily: daily, record: record, PEERS: PEERS, UNITS: UNITS, LEVELS: LEVELS, parse: parse, stringify: stringify, candidates: candidates, conflicts: conflicts, solve: solve, count: count, generate: generate, hint: hint, rng: rng };
 });
